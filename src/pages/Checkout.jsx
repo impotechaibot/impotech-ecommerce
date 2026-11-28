@@ -173,6 +173,15 @@ export default function Checkout() {
     setSubmitting(true);
     setError("");
 
+    // Open a blank tab immediately from the submit gesture to avoid popup blockers.
+    // It will be redirected to WhatsApp only after the order is saved successfully.
+    let whatsappWindow = null;
+    try {
+      whatsappWindow = window.open("about:blank", "_blank");
+    } catch (popupError) {
+      console.warn("WhatsApp tab could not be opened:", popupError);
+    }
+
     try {
       const orderCode = createOrderCode();
       const phone = normalizePhone(form.customer_phone);
@@ -235,6 +244,38 @@ export default function Checkout() {
 
       const finalOrderCode = savedOrder.order_code;
 
+      // Build WhatsApp order message after database save is confirmed.
+      const whatsappLines = [
+        "🛒 *নতুন অর্ডার — ImpoTech*",
+        "",
+        `*Order ID:* ${finalOrderCode}`,
+        `*Customer:* ${orderData.customer_name}`,
+        `*Phone:* ${orderData.customer_phone}`,
+        `*Address:* ${orderData.customer_address}`,
+        "",
+        "*Products:*",
+        ...orderData.items.map((item, index) =>
+          `${index + 1}. ${item.name}${item.variant ? ` (${item.variant})` : ""} — ${item.qty} × ${formatMoney(item.price)} = ${formatMoney(item.price * item.qty)}`
+        ),
+        "",
+        `*Subtotal:* ${formatMoney(orderData.subtotal)}`,
+        `*Delivery:* ${formatMoney(orderData.shipping)}`,
+        ...(orderData.discount > 0 ? [`*Discount:* ${formatMoney(orderData.discount)}`] : []),
+        `*Total:* ${formatMoney(orderData.total)}`,
+        `*Payment:* ${paymentMethod === "cod" ? "Cash on Delivery" : paymentMethod}`,
+        ...(orderData.note ? ["", `*Note:* ${orderData.note}`] : []),
+        "",
+        "Website থেকে নতুন অর্ডার এসেছে।",
+      ];
+      const whatsappUrl = `https://wa.me/8801884332067?text=${encodeURIComponent(whatsappLines.join("\n"))}`;
+
+      if (whatsappWindow && !whatsappWindow.closed) {
+        whatsappWindow.location.href = whatsappUrl;
+      } else {
+        // If a popup was blocked, keep checkout flow safe; open link as a fallback.
+        window.open(whatsappUrl, "_blank");
+      }
+
       // Clear cart only after successful save
       clearCart();
 
@@ -254,6 +295,9 @@ export default function Checkout() {
       );
 
     } catch (err) {
+      if (whatsappWindow && !whatsappWindow.closed) {
+        try { whatsappWindow.close(); } catch (closeError) { /* ignore */ }
+      }
       console.error("IMPOTECH CHECKOUT ERROR:", err);
 
       setError(
@@ -738,4 +782,4 @@ export default function Checkout() {
 
     </div>
   );
-      }
+                                                                                     }

@@ -1427,3 +1427,94 @@
   outline: 2px dashed #f0b429;
   outline-offset: 2px;
 }
+
+/* ---------- data source banner (was unstyled → text overflowed on mobile) ---------- */
+.pa-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 13px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.pa-source svg {
+  flex: 0 0 auto;
+}
+.pa-source b {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.pa-source span {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--muted-2);
+  word-break: break-word;
+}
+.pa-source button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-solid);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.pa-source button:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.pa-source button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.pa-source.live {
+  border-color: rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.07);
+}
+.pa-source.live svg {
+  color: #34d399;
+}
+.pa-source.demo svg {
+  color: var(--accent);
+}
+
+/* ---------- media cell in the product table ---------- */
+.pa-media {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+.pa-media span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.pa-media .has-video {
+  color: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .pa-source {
+    font-size: 11.5px;
+  }
+  .pa-source span {
+    flex: 1 1 100%;
+    order: 3;
+  }
+}

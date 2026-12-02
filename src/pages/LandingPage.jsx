@@ -33,7 +33,7 @@ function useCountdown(target) {
 
 export default function LandingPage() {
   const { slug } = useParams();
-  const { products, loading } = useStore();
+  const { products, settings, loading } = useStore();
   const [page, setPage] = useState(null);
   const [activeImg, setActiveImg] = useState(0);
   const [muted, setMuted] = useState(true);

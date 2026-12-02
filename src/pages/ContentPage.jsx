@@ -9,7 +9,7 @@ import '../styles/ContentPage.css';
 const ContentPage = () => {
   const { slug } = useParams();
   const { config: site } = useSiteConfig();
-  const page = site.content[slug];
+  const page = site.content?.[slug];
 
   if (!page) {
     return (

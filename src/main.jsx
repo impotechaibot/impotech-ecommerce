@@ -5,6 +5,7 @@ import { Toaster } from 'react-hot-toast';
 import App from './App.jsx';
 import { StoreProvider } from './context/StoreContext.jsx';
 import ThemeLayer from './components/ThemeLayer.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import './index.css';
 
 /* ==========================================================
@@ -27,7 +28,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <StoreProvider>
         <ThemeLayer />
-        <App />
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
         <Toaster
           position="top-center"
           toastOptions={{

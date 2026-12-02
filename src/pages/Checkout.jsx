@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "../context/StoreContext";
+import { useStore } from "../context/StoreContext.jsx";
 import { calcShipping, deliverySettings } from "../lib/delivery.js";
 
 const initialForm = {

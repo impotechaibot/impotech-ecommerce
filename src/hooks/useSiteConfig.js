@@ -401,6 +401,36 @@ export const pushRemoteSiteConfig = async (cfg) => {
 /* এক পেজ-লোডে একবারই রিমোট পড়া হয় (সব কম্পোনেন্ট একসাথে ফেচ করবে না) */
 let remoteLoaded = false;
 
+/*
+ * পুরো অ্যাপে site_settings-এর জন্য একটি মাত্র Realtime channel।
+ * useSiteConfig অনেক Component-এ ব্যবহৃত হয়; তাই channel-টি hook-এর
+ * প্রতিটি instance থেকে তৈরি করলে একই topic-এ duplicate subscribe হয়।
+ */
+let siteSettingsRealtimeChannel = null;
+
+const startSiteSettingsRealtime = () => {
+  if (!isSupabaseConfigured || !supabase || siteSettingsRealtimeChannel) return;
+
+  siteSettingsRealtimeChannel = supabase
+    .channel('impotech-site-settings-live')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: SITE_TABLE },
+      async () => {
+        const remote = await fetchRemoteSiteConfig();
+        if (!remote) return;
+        const next = { ...remote, admin: readSiteConfig().admin };
+        // writeSiteConfig SITE_EVENT dispatch করে, তাই সব hook instance আপডেট হবে।
+        writeSiteConfig(next);
+      }
+    )
+    .subscribe((status) => {
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        console.warn('[site] Realtime channel status:', status);
+      }
+    });
+};
+
 export const useSiteConfig = () => {
   const [config, setConfig] = useState(readSiteConfig);
   const [remoteStatus, setRemoteStatus] = useState(
@@ -450,21 +480,9 @@ export const useSiteConfig = () => {
     };
   }, []);
 
-  /* Live refresh when the separate Admin app changes site_settings. */
+  /* Shared live refresh: all hook instances reuse one app-wide channel. */
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return undefined;
-    const channel = supabase
-      .channel('impotech-site-settings-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: SITE_TABLE }, async () => {
-        const remote = await fetchRemoteSiteConfig();
-        if (!remote) return;
-        const next = { ...remote, admin: readSiteConfig().admin };
-        writeSiteConfig(next);
-        setConfig(next);
-        setRemoteStatus('synced');
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    startSiteSettingsRealtime();
   }, []);
 
   /** save(patch) merges a partial update; save(fn) gets the current config.

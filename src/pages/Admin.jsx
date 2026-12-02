@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FiLock,
@@ -27,6 +27,8 @@ import {
   FiSearch,
   FiDatabase,
   FiKey,
+  FiX,
+  FiExternalLink,
 } from 'react-icons/fi';
 import {
   useBackground,
@@ -68,33 +70,44 @@ const IMAGE_PRESETS = [
   ...banners.map((b, i) => ({ id: 'banner-' + i, label: 'ব্যানার ' + (i + 1), value: b.image })),
 ];
 
-// Grouped tab definition — label + icon + which component renders it.
-const TABS = [
-  { group: 'ক্যাটালগ', items: [
-    { id: 'products', label: 'প্রোডাক্ট', icon: FiPackage },
-    { id: 'categories', label: 'ক্যাটাগরি', icon: FiGrid },
-    { id: 'orders', label: 'অর্ডার', icon: FiShoppingBag },
-    { id: 'coupons', label: 'কুপন', icon: FiTag },
-    { id: 'reviews', label: 'রিভিউ', icon: FiStar },
-  ] },
-  { group: 'সাইট', items: [
-    { id: 'home', label: 'হোম পেজ', icon: FiHome },
-    { id: 'nav', label: 'মেনু', icon: FiMenu },
-    { id: 'content', label: 'পেজ কনটেন্ট', icon: FiFileText },
-    { id: 'site', label: 'সাইট সেটিংস', icon: FiSettings },
-    { id: 'theme', label: 'থিম', icon: FiSliders },
-    /* v21 — নতুন: প্রোডাক্ট পেজের লেআউট ভ্যারিয়েন্ট */
-    { id: 'layout', label: 'লেআউট', icon: FiLayout },
-    { id: 'background', label: 'ব্যাকগ্রাউন্ড', icon: FiDroplet },
-  ] },
-  { group: 'সেটআপ', items: [
-    { id: 'contact', label: 'যোগাযোগ', icon: FiPhone },
-    { id: 'checkout', label: 'চেকআউট', icon: FiCreditCard },
-    { id: 'seo', label: 'SEO', icon: FiSearch },
-    { id: 'backup', label: 'ব্যাকআপ', icon: FiDatabase },
-    { id: 'settings', label: 'অ্যাডমিন', icon: FiKey },
-  ] },
+/* Sidebar navigation — grouped, one entry per admin section.
+   `desc` is shown as the page subtitle in the top bar. */
+const NAV = [
+  {
+    group: 'ক্যাটালগ',
+    items: [
+      { id: 'products', label: 'প্রোডাক্ট', icon: FiPackage, desc: 'পণ্য যোগ, সম্পাদনা ও স্টক নিয়ন্ত্রণ' },
+      { id: 'categories', label: 'ক্যাটাগরি', icon: FiGrid, desc: 'ক্যাটাগরি তৈরি ও ক্রম সাজান' },
+      { id: 'orders', label: 'অর্ডার', icon: FiShoppingBag, desc: 'অর্ডার দেখা, স্ট্যাটাস বদল ও কুরিয়ার' },
+      { id: 'coupons', label: 'কুপন', icon: FiTag, desc: 'ডিসকাউন্ট কুপন তৈরি ও নিয়ন্ত্রণ' },
+      { id: 'reviews', label: 'রিভিউ', icon: FiStar, desc: 'কাস্টমার রিভিউ অনুমোদন ও সম্পাদনা' },
+    ],
+  },
+  {
+    group: 'সাইট',
+    items: [
+      { id: 'home', label: 'হোম পেজ', icon: FiHome, desc: 'হিরো স্লাইড, ব্যানার ও হোম সেকশন' },
+      { id: 'nav', label: 'মেনু', icon: FiMenu, desc: 'হেডার মেনু ও লিংক' },
+      { id: 'content', label: 'পেজ কনটেন্ট', icon: FiFileText, desc: 'About, Privacy, Terms ইত্যাদি পেজ' },
+      { id: 'site', label: 'সাইট সেটিংস', icon: FiSettings, desc: 'সাইটের নাম, লোগো ও যোগাযোগ' },
+      { id: 'theme', label: 'থিম', icon: FiSliders, desc: 'রং, ফন্ট ও প্রোডাক্ট লেআউট' },
+      { id: 'layout', label: 'লেআউট', icon: FiLayout, desc: 'প্রোডাক্ট পেজের লেআউট' },
+      { id: 'background', label: 'ব্যাকগ্রাউন্ড', icon: FiDroplet, desc: 'সাইটের ব্যাকগ্রাউন্ড রং বা ছবি' },
+    ],
+  },
+  {
+    group: 'সেটআপ',
+    items: [
+      { id: 'contact', label: 'যোগাযোগ', icon: FiPhone, desc: 'ফোন, ইমেইল ও সোশ্যাল লিংক' },
+      { id: 'checkout', label: 'চেকআউট', icon: FiCreditCard, desc: 'ডেলিভারি চার্জ ও পেমেন্ট' },
+      { id: 'seo', label: 'SEO', icon: FiSearch, desc: 'টাইটেল, মেটা ও OG ইমেজ' },
+      { id: 'backup', label: 'ব্যাকআপ', icon: FiDatabase, desc: 'ডেটা এক্সপোর্ট, ইমপোর্ট ও রিসেট' },
+      { id: 'settings', label: 'অ্যাডমিন', icon: FiKey, desc: 'অ্যাডমিন পাসওয়ার্ড ও সেশন' },
+    ],
+  },
 ];
+
+const ALL_ITEMS = NAV.flatMap((g) => g.items);
 
 const Admin = () => {
   const { config: site, save: saveSite } = useSiteConfig();
@@ -104,6 +117,8 @@ const Admin = () => {
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
   const [tab, setTab] = useState('products');
+  const [navOpen, setNavOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const { config, save, reset } = useBackground();
   const { products } = useProducts();
   const { categories } = useCategories();
@@ -131,6 +146,7 @@ const Admin = () => {
     sessionStorage.removeItem(AUTH_KEY);
     setAuthed(false);
     setPw('');
+    setNavOpen(false);
   };
 
   // Downscale uploads so a photo always fits inside localStorage (~5MB quota).
@@ -173,13 +189,37 @@ const Admin = () => {
     setTimeout(() => setSaved(false), 2200);
   };
 
+  /* Close the mobile drawer whenever the section changes. */
+  useEffect(() => {
+    setNavOpen(false);
+  }, [tab]);
+
+  const counts = {
+    products: products.length,
+    categories: categories.length,
+    orders: orders.length,
+    coupons: coupons.length,
+    reviews: reviews.length,
+  };
+
+  const filteredNav = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return NAV;
+    return NAV.map((g) => ({
+      ...g,
+      items: g.items.filter((t) => t.label.toLowerCase().includes(q)),
+    })).filter((g) => g.items.length > 0);
+  }, [query]);
+
+  const active = ALL_ITEMS.find((i) => i.id === tab) || ALL_ITEMS[0];
+
   /* ---------------- login screen ---------------- */
   if (!authed) {
     return (
       <div className="admin-gate">
         <form className="gate-card" onSubmit={login}>
           <div className="gate-ico">
-            <FiLock size={24} />
+            <FiLock size={20} />
           </div>
           <h1>অ্যাডমিন প্যানেল</h1>
           <p>সাইট ম্যানেজ করতে পাসওয়ার্ড দিন।</p>
@@ -210,240 +250,284 @@ const Admin = () => {
       draft.type === 'image' && draft.image ? `url(${draft.image})` : 'none',
   };
 
-  const counts = {
-    products: products.length,
-    categories: categories.length,
-    orders: orders.length,
-    coupons: coupons.length,
-    reviews: reviews.length,
-  };
-
   return (
-    <div className="page admin-page">
-      <div className="container">
-        <div className="admin-head">
-          <div>
-            <h1>
-              <FiLayers size={22} /> অ্যাডমিন প্যানেল
-            </h1>
-            <p>
-              প্রোডাক্ট, অর্ডার, কনটেন্ট, থিম — সাইটের সব কিছু এখান থেকে
-              ম্যানেজ করুন। সব পরিবর্তন সাথে সাথে সব পেজে প্রয়োগ হবে।
-            </p>
+    <div className="adm">
+      {navOpen && <div className="adm-scrim" onClick={() => setNavOpen(false)} />}
+
+      <aside className={`adm-side${navOpen ? ' open' : ''}`}>
+        <div className="adm-side-head">
+          <span className="adm-logo">
+            <FiLayers size={16} />
+          </span>
+          <div className="adm-brand">
+            <b>ইম্পোটেক</b>
+            <small>অ্যাডমিন</small>
           </div>
-          <div className="admin-head-actions">
-            <Link to="/" className="btn-ghost">
-              <FiArrowLeft size={14} /> সাইট দেখুন
-            </Link>
-            <button type="button" className="btn-ghost" onClick={logout}>
-              <FiLock size={14} /> লগআউট
-            </button>
-          </div>
+          <button
+            type="button"
+            className="adm-side-x"
+            onClick={() => setNavOpen(false)}
+            aria-label="মেনু বন্ধ করুন"
+          >
+            <FiX size={18} />
+          </button>
         </div>
 
-        <div className="admin-tabs" role="tablist">
-          {TABS.map((g) => (
-            <div className="tab-group" key={g.group}>
-              <span className="tab-group-label">{g.group}</span>
+        <div className="adm-search">
+          <FiSearch size={14} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="মেনু খুঁজুন…"
+            aria-label="মেনু খুঁজুন"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} aria-label="মুছুন">
+              <FiX size={13} />
+            </button>
+          )}
+        </div>
+
+        <nav className="adm-nav">
+          {filteredNav.map((g) => (
+            <div className="adm-nav-group" key={g.group}>
+              <p>{g.group}</p>
               {g.items.map((t) => {
                 const Icon = t.icon;
                 return (
                   <button
                     key={t.id}
                     type="button"
-                    role="tab"
-                    aria-selected={tab === t.id}
                     className={tab === t.id ? 'on' : ''}
                     onClick={() => setTab(t.id)}
+                    aria-current={tab === t.id ? 'page' : undefined}
                   >
-                    <Icon size={15} /> {t.label}
-                    {counts[t.id] !== undefined && (
-                      <span className="tab-count">{counts[t.id]}</span>
-                    )}
+                    <Icon size={16} />
+                    <span>{t.label}</span>
+                    {counts[t.id] !== undefined && <em>{counts[t.id]}</em>}
                   </button>
                 );
               })}
             </div>
           ))}
+          {filteredNav.length === 0 && (
+            <p className="adm-nav-empty">কোনো মেনু পাওয়া যায়নি</p>
+          )}
+        </nav>
+
+        <div className="adm-side-foot">
+          <Link to="/" className="adm-foot-btn">
+            <FiExternalLink size={14} /> সাইট দেখুন
+          </Link>
+          <button type="button" className="adm-foot-btn" onClick={logout}>
+            <FiLock size={14} /> লগআউট
+          </button>
         </div>
+      </aside>
 
-        {tab === 'products' && <ProductAdmin />}
-        {tab === 'categories' && <CategoryAdmin />}
-        {tab === 'orders' && <OrderAdmin />}
-        {tab === 'coupons' && <CouponAdmin />}
-        {tab === 'reviews' && <ReviewAdmin />}
-        {tab === 'home' && <HomeAdmin />}
-        {tab === 'nav' && <NavAdmin />}
-        {tab === 'content' && <ContentAdmin />}
-        {tab === 'site' && <SiteSettingsAdmin />}
-        {tab === 'theme' && <ThemeAdmin />}
-        {tab === 'layout' && <LayoutAdmin />}
-        {tab === 'contact' && <ContactAdmin />}
-        {tab === 'checkout' && <CheckoutAdmin />}
-        {tab === 'seo' && <SeoAdmin />}
-        {tab === 'backup' && <BackupAdmin />}
-        {tab === 'settings' && <AdminSettings onLogout={logout} />}
+      <div className="adm-main">
+        <header className="adm-top">
+          <button
+            type="button"
+            className="adm-burger"
+            onClick={() => setNavOpen(true)}
+            aria-label="মেনু খুলুন"
+          >
+            <FiMenu size={20} />
+          </button>
+          <div className="adm-title">
+            <h1>{active.label}</h1>
+            <p>{active.desc}</p>
+          </div>
+          <div className="adm-top-actions">
+            <Link to="/" className="btn-ghost adm-hide-sm">
+              <FiExternalLink size={14} /> <span className="adm-btn-txt">সাইট</span>
+            </Link>
+            <button type="button" className="btn-ghost" onClick={logout}>
+              <FiLock size={14} /> <span className="adm-btn-txt">লগআউট</span>
+            </button>
+          </div>
+        </header>
 
-        {tab === 'background' && (
-        <div className="admin-grid">
-          <div className="admin-controls">
-            {/* preview */}
-            <section className="ad-card">
-              <h3>লাইভ প্রিভিউ</h3>
-              <div className="ad-preview" style={previewStyle}>
-                <div
-                  className="ad-preview-overlay"
-                  style={{ opacity: draft.overlay / 100 }}
-                />
-                <div className="ad-preview-content">
-                  <span>ইম্পোটেক</span>
-                  <b>প্রিমিয়াম বাইক অ্যাক্সেসরিজ</b>
-                </div>
-              </div>
-            </section>
+        <div className="adm-body">
+          {tab === 'products' && <ProductAdmin />}
+          {tab === 'categories' && <CategoryAdmin />}
+          {tab === 'orders' && <OrderAdmin />}
+          {tab === 'coupons' && <CouponAdmin />}
+          {tab === 'reviews' && <ReviewAdmin />}
+          {tab === 'home' && <HomeAdmin />}
+          {tab === 'nav' && <NavAdmin />}
+          {tab === 'content' && <ContentAdmin />}
+          {tab === 'site' && <SiteSettingsAdmin />}
+          {tab === 'theme' && <ThemeAdmin />}
+          {tab === 'layout' && <LayoutAdmin />}
+          {tab === 'contact' && <ContactAdmin />}
+          {tab === 'checkout' && <CheckoutAdmin />}
+          {tab === 'seo' && <SeoAdmin />}
+          {tab === 'backup' && <BackupAdmin />}
+          {tab === 'settings' && <AdminSettings onLogout={logout} />}
 
-            {/* mode */}
-            <section className="ad-card">
-              <h3>
-                <FiDroplet size={15} /> ব্যাকগ্রাউন্ডের ধরন
-              </h3>
-              <div className="ad-mode">
-                <button
-                  type="button"
-                  className={draft.type === 'color' ? 'on' : ''}
-                  onClick={() => setDraft({ ...draft, type: 'color' })}
-                >
-                  প্রিসেট রঙ
-                </button>
-                <button
-                  type="button"
-                  className={draft.type === 'image' ? 'on' : ''}
-                  onClick={() => setDraft({ ...draft, type: 'image' })}
-                >
-                  <FiImage size={14} /> ছবি
-                </button>
-              </div>
-
-              {draft.type === 'color' && (
-                <div className="ad-swatches">
-                  {COLOR_PRESETS.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={draft.color === c.value ? 'on' : ''}
-                      onClick={() => setDraft({ ...draft, color: c.value })}
-                      title={c.label}
-                    >
-                      <span style={{ background: c.value }} />
-                      {draft.color === c.value && <FiCheck size={13} />}
-                      <em>{c.label}</em>
-                    </button>
-                  ))}
-                  <label className="ad-custom-color">
-                    <span>কাস্টম রঙ</span>
-                    <input
-                      type="color"
-                      value={draft.color}
-                      onChange={(e) => setDraft({ ...draft, color: e.target.value })}
+          {tab === 'background' && (
+            <div className="admin-grid">
+              <div className="admin-controls">
+                {/* preview */}
+                <section className="ad-card">
+                  <h3>লাইভ প্রিভিউ</h3>
+                  <div className="ad-preview" style={previewStyle}>
+                    <div
+                      className="ad-preview-overlay"
+                      style={{ opacity: draft.overlay / 100 }}
                     />
-                  </label>
-                </div>
-              )}
+                    <div className="ad-preview-content">
+                      <span>ইম্পোটেক</span>
+                      <b>প্রিমিয়াম বাইক অ্যাক্সেসরিজ</b>
+                    </div>
+                  </div>
+                </section>
 
-              {draft.type === 'image' && (
-                <>
-                  <div className="ad-img-presets">
-                    {IMAGE_PRESETS.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className={draft.image === p.value ? 'on' : ''}
-                        onClick={() => setDraft({ ...draft, image: p.value })}
-                      >
-                        <img src={p.value} alt={p.label} />
-                        <em>{p.label}</em>
-                      </button>
-                    ))}
+                {/* mode */}
+                <section className="ad-card">
+                  <h3>
+                    <FiDroplet size={15} /> ব্যাকগ্রাউন্ডের ধরন
+                  </h3>
+                  <div className="ad-mode">
+                    <button
+                      type="button"
+                      className={draft.type === 'color' ? 'on' : ''}
+                      onClick={() => setDraft({ ...draft, type: 'color' })}
+                    >
+                      প্রিসেট রঙ
+                    </button>
+                    <button
+                      type="button"
+                      className={draft.type === 'image' ? 'on' : ''}
+                      onClick={() => setDraft({ ...draft, type: 'image' })}
+                    >
+                      <FiImage size={14} /> ছবি
+                    </button>
                   </div>
 
-                  <label className="ad-upload">
-                    <FiUploadCloud size={20} />
-                    <span>নিজের ছবি আপলোড করুন</span>
-                    <small>JPG / PNG · অটো রিসাইজ হবে</small>
-                    <input type="file" accept="image/*" onChange={onUpload} />
-                  </label>
-
-                  {draft.image && draft.image.startsWith('data:') && (
-                    <button
-                      type="button"
-                      className="ad-clear-img"
-                      onClick={() => setDraft({ ...draft, image: '' })}
-                    >
-                      <FiTrash2 size={14} /> আপলোড করা ছবি সরান
-                    </button>
+                  {draft.type === 'color' && (
+                    <div className="ad-swatches">
+                      {COLOR_PRESETS.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={draft.color === c.value ? 'on' : ''}
+                          onClick={() => setDraft({ ...draft, color: c.value })}
+                          title={c.label}
+                        >
+                          <span style={{ background: c.value }} />
+                          {draft.color === c.value && <FiCheck size={13} />}
+                          <em>{c.label}</em>
+                        </button>
+                      ))}
+                      <label className="ad-custom-color">
+                        <span>কাস্টম রঙ</span>
+                        <input
+                          type="color"
+                          value={draft.color}
+                          onChange={(e) => setDraft({ ...draft, color: e.target.value })}
+                        />
+                      </label>
+                    </div>
                   )}
-                </>
-              )}
-            </section>
 
-            {/* overlay */}
-            <section className="ad-card">
-              <h3>ওভারলে ডার্কনেস</h3>
-              <input
-                type="range"
-                min={0}
-                max={95}
-                value={draft.overlay}
-                onChange={(e) =>
-                  setDraft({ ...draft, overlay: Number(e.target.value) })
-                }
-                aria-label="ওভারলে"
-              />
-              <p className="ad-range-val">{draft.overlay}%</p>
-              <p className="ad-hint">
-                বেশি ডার্কনেস মানে টেক্সট আরও পড়ার উপযোগী হবে।
-              </p>
-            </section>
+                  {draft.type === 'image' && (
+                    <>
+                      <div className="ad-img-presets">
+                        {IMAGE_PRESETS.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            className={draft.image === p.value ? 'on' : ''}
+                            onClick={() => setDraft({ ...draft, image: p.value })}
+                          >
+                            <img src={p.value} alt={p.label} />
+                            <em>{p.label}</em>
+                          </button>
+                        ))}
+                      </div>
 
-            <div className="ad-actions">
-              <button type="button" className="btn-primary" onClick={commit}>
-                {saved ? <FiCheck size={15} /> : null}
-                {saved ? 'সেভ হয়েছে' : 'সেভ করুন'}
-              </button>
-              <button type="button" className="btn-ghost" onClick={doReset}>
-                <FiRotateCcw size={14} /> রিসেট
-              </button>
-            </div>
-          </div>
+                      <label className="ad-upload">
+                        <FiUploadCloud size={20} />
+                        <span>নিজের ছবি আপলোড করুন</span>
+                        <small>JPG / PNG · অটো রিসাইজ হবে</small>
+                        <input type="file" accept="image/*" onChange={onUpload} />
+                      </label>
 
-          <aside className="admin-side">
-            <section className="ad-card">
-              <h3>কীভাবে কাজ করে</h3>
-              <p className="ad-hint">
-                সেটিংস <code>localStorage['impotech_bg']</code>-এ JSON হিসেবে সেভ হয়।
-                হোম পেজ লোড হওয়ার সময় এই মান পড়ে ব্যাকগ্রাউন্ডে প্রয়োগ করা হয়। অন্য
-                ট্যাবে বদলালেও <code>storage</code> ইভেন্টে সাথে সাথে আপডেট হয়।
-              </p>
-              <pre className="ad-code">
+                      {draft.image && draft.image.startsWith('data:') && (
+                        <button
+                          type="button"
+                          className="ad-clear-img"
+                          onClick={() => setDraft({ ...draft, image: '' })}
+                        >
+                          <FiTrash2 size={14} /> আপলোড করা ছবি সরান
+                        </button>
+                      )}
+                    </>
+                  )}
+                </section>
+
+                {/* overlay */}
+                <section className="ad-card">
+                  <h3>ওভারলে ডার্কনেস</h3>
+                  <input
+                    type="range"
+                    min={0}
+                    max={95}
+                    value={draft.overlay}
+                    onChange={(e) =>
+                      setDraft({ ...draft, overlay: Number(e.target.value) })
+                    }
+                    aria-label="ওভারলে"
+                  />
+                  <p className="ad-range-val">{draft.overlay}%</p>
+                  <p className="ad-hint">
+                    বেশি ডার্কনেস মানে টেক্সট আরও পড়ার উপযোগী হবে।
+                  </p>
+                </section>
+
+                <div className="ad-actions">
+                  <button type="button" className="btn-primary" onClick={commit}>
+                    {saved ? <FiCheck size={15} /> : null}
+                    {saved ? 'সেভ হয়েছে' : 'সেভ করুন'}
+                  </button>
+                  <button type="button" className="btn-ghost" onClick={doReset}>
+                    <FiRotateCcw size={14} /> রিসেট
+                  </button>
+                </div>
+              </div>
+
+              <aside className="admin-side">
+                <section className="ad-card">
+                  <h3>কীভাবে কাজ করে</h3>
+                  <p className="ad-hint">
+                    সেটিংস <code>localStorage['impotech_bg']</code>-এ JSON হিসেবে সেভ হয়।
+                    হোম পেজ লোড হওয়ার সময় এই মান পড়ে ব্যাকগ্রাউন্ডে প্রয়োগ করা হয়। অন্য
+                    ট্যাবে বদলালেও <code>storage</code> ইভেন্টে সাথে সাথে আপডেট হয়।
+                  </p>
+                  <pre className="ad-code">
 {JSON.stringify(
   { type: draft.type, color: draft.color, overlay: draft.overlay },
   null,
   2
 )}
-              </pre>
-            </section>
+                  </pre>
+                </section>
 
-            <section className="ad-card">
-              <h3>নিরাপত্তা নোট</h3>
-              <p className="ad-hint">
-                পাসওয়ার্ড গার্ডটি শুধুমাত্র ক্লায়েন্ট-সাইড (ডিফল্ট:{' '}
-                <b>{ADMIN_PASSWORD}</b>)। এটি শুধু প্যানেল রক্ষা করে —
-                প্রকৃত সুরক্ষার জন্য সার্ভার-সাইড অথেন্টিকেশন প্রয়োজন।
-              </p>
-            </section>
-          </aside>
+                <section className="ad-card">
+                  <h3>নিরাপত্তা নোট</h3>
+                  <p className="ad-hint">
+                    পাসওয়ার্ড গার্ডটি শুধুমাত্র ক্লায়েন্ট-সাইড (ডিফল্ট:{' '}
+                    <b>{ADMIN_PASSWORD}</b>)। এটি শুধু প্যানেল রক্ষা করে —
+                    প্রকৃত সুরক্ষার জন্য সার্ভার-সাইড অথেন্টিকেশন প্রয়োজন।
+                  </p>
+                </section>
+              </aside>
+            </div>
+          )}
         </div>
-        )}
       </div>
     </div>
   );

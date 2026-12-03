@@ -29,6 +29,7 @@ import {
   FiKey,
   FiX,
   FiExternalLink,
+  FiBell,
 } from 'react-icons/fi';
 import {
   useBackground,
@@ -58,8 +59,11 @@ import CheckoutAdmin from '../components/admin/CheckoutAdmin.jsx';
 import SeoAdmin from '../components/admin/SeoAdmin.jsx';
 import BackupAdmin from '../components/admin/BackupAdmin.jsx';
 import AdminSettings from '../components/admin/AdminSettings.jsx';
+import NotifyAdmin from '../components/admin/NotifyAdmin.jsx';
+import { startOrderWatch, readNotifyConfig } from '../lib/notify.js';
 import '../styles/Admin.css';
 import '../styles/AdminSections.css';
+import '../styles/AdminExtras.css';
 
 // Client-side password gate. This only keeps casual visitors out of the panel —
 // it is deliberately NOT a security boundary for real data (see README).
@@ -78,7 +82,8 @@ const NAV = [
     items: [
       { id: 'products', label: 'প্রোডাক্ট', icon: FiPackage, desc: 'পণ্য যোগ, সম্পাদনা ও স্টক নিয়ন্ত্রণ' },
       { id: 'categories', label: 'ক্যাটাগরি', icon: FiGrid, desc: 'ক্যাটাগরি তৈরি ও ক্রম সাজান' },
-      { id: 'orders', label: 'অর্ডার', icon: FiShoppingBag, desc: 'অর্ডার দেখা, স্ট্যাটাস বদল ও কুরিয়ার' },
+      { id: 'orders', label: 'অর্ডার', icon: FiShoppingBag, desc: 'অর্ডার দেখা, স্ট্যাটাস বদল, ইনভয়েস প্রিন্ট ও কুরিয়ার' },
+      { id: 'notify', label: 'নোটিফিকেশন', icon: FiBell, desc: 'নতুন অর্ডারের পুশ নোটিফিকেশন চালু ও টেস্ট' },
       { id: 'coupons', label: 'কুপন', icon: FiTag, desc: 'ডিসকাউন্ট কুপন তৈরি ও নিয়ন্ত্রণ' },
       { id: 'reviews', label: 'রিভিউ', icon: FiStar, desc: 'কাস্টমার রিভিউ অনুমোদন ও সম্পাদনা' },
     ],
@@ -212,6 +217,24 @@ const Admin = () => {
   }, [query]);
 
   const active = ALL_ITEMS.find((i) => i.id === tab) || ALL_ITEMS[0];
+
+  /* ---------------- নতুন অর্ডারের নোটিফিকেশন ----------------
+     প্যানেল খোলা থাকলে (বা ব্যাকগ্রাউন্ডে থাকলে) নতুন অর্ডার পোল করে
+     নোটিফিকেশন দেখায়। নোটিফিকেশন বন্ধ থাকলে কিছুই চলে না। */
+  const [freshOrders, setFreshOrders] = useState([]);
+
+  useEffect(() => {
+    if (!authed) return undefined;
+    if (!readNotifyConfig().enabled) return undefined;
+
+    const stop = startOrderWatch({
+      onNew: (list) => {
+        setFreshOrders((prev) => [...list, ...prev].slice(0, 5));
+        setTimeout(() => setFreshOrders([]), 12000);
+      },
+    });
+    return stop;
+  }, [authed]);
 
   /* ---------------- login screen ---------------- */
   if (!authed) {
@@ -350,9 +373,26 @@ const Admin = () => {
         </header>
 
         <div className="adm-body">
+          {freshOrders.length > 0 && (
+            <div className="adm-fresh" role="status">
+              <FiBell size={15} />
+              <span>
+                <b>{freshOrders.length}টি নতুন অর্ডার</b> এসেছে —{' '}
+                {freshOrders
+                  .map((o) => o.order_code || o.id)
+                  .slice(0, 3)
+                  .join(', ')}
+              </span>
+              <button type="button" onClick={() => setTab('orders')}>
+                দেখুন
+              </button>
+            </div>
+          )}
+
           {tab === 'products' && <ProductAdmin />}
           {tab === 'categories' && <CategoryAdmin />}
           {tab === 'orders' && <OrderAdmin />}
+          {tab === 'notify' && <NotifyAdmin />}
           {tab === 'coupons' && <CouponAdmin />}
           {tab === 'reviews' && <ReviewAdmin />}
           {tab === 'home' && <HomeAdmin />}

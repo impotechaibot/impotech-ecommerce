@@ -6,12 +6,13 @@ import {
   FiX,
   FiPrinter,
   FiChevronDown,
+  FiCheck,
 } from 'react-icons/fi';
 import { useOrders, ORDER_STATUSES, statusLabel, statusTone } from '../../hooks/useOrders.js';
 import { useSiteConfig } from '../../hooks/useSiteConfig.js';
 import { AdCard, AdInput, AdSelect, AdConfirm, AdEmpty, AdNotice } from '../AdminKit.jsx';
 import { formatMoney } from '../../utils/format.js';
-import { printInvoice } from '../../lib/invoice.js';
+import { printInvoice, PAPER_PRESETS, resolvePaper, DEFAULT_PAPER } from '../../lib/invoice.js';
 
 /* ==========================================================
    OrderAdmin — orders that came in through the checkout.
@@ -19,19 +20,147 @@ import { printInvoice } from '../../lib/invoice.js';
    basket, customer and payment info.
 
    🖨️ থার্মাল ইনভয়েস: প্রতিটি অর্ডারের পাশে প্রিন্ট বাটন, আর
-   ডিটেইলস ড্রয়ারেও। প্রিন্ট প্রিভিউতে শুধু ইনভয়েসটাই যায়
-   (লুকানো iframe + @page size) — সাইডবার/বাটন কিছুই না।
+   ডিটেইলস ড্রয়ারেও। পেপার সাইজ ৪৪/৫৭/৫৮/৭৬/৮০mm, A4 আর
+   কাস্টম — বেছে নেওয়া সাইজ localStorage-এ মনে থাকে।
+   প্রিন্ট প্রিভিউতে শুধু ইনভয়েসটাই যায় (লুকানো iframe + @page size)
+   — সাইডবার/বাটন কিছুই না।
    ========================================================== */
 
 const PAPER_KEY = 'impotech_invoice_paper';
+const PAPER_CUSTOM_KEY = 'impotech_invoice_paper_custom';
 
+const VALID_IDS = PAPER_PRESETS.map((p) => p.id);
+
+/** পুরনো ফরম্যাট ('58'/'80' স্ট্রিং) থেকেও মাইগ্রেট করে। */
 const readPaper = () => {
   try {
-    const v = localStorage.getItem(PAPER_KEY);
-    return v === '58' || v === '80' ? v : '80';
+    const id = localStorage.getItem(PAPER_KEY);
+    const custom = Number(localStorage.getItem(PAPER_CUSTOM_KEY));
+    return {
+      id: VALID_IDS.includes(id) ? id : DEFAULT_PAPER.id,
+      custom: Number.isFinite(custom) && custom > 0 ? custom : DEFAULT_PAPER.custom,
+    };
   } catch {
-    return '80';
+    return { ...DEFAULT_PAPER };
   }
+};
+
+/* ---------- ছোট প্রিভিউ — কোন সাইজে কেমন দেখাবে ---------- */
+
+const PaperPreview = ({ paper }) => {
+  const p = resolvePaper(paper);
+  // প্রিভিউয়ের প্রস্থ: ৪৪mm → ~২৬px, ৮০mm → ~৪৮px, A4 → ~৭২px
+  const w = p.isA4 ? 72 : Math.round(p.mm * 0.6);
+  const h = p.isA4 ? 100 : Math.round(p.mm * 1.15);
+  const lines = p.mm <= 50 ? 7 : p.mm <= 62 ? 8 : p.mm <= 90 ? 9 : 11;
+
+  return (
+    <div className="inv-prev" aria-hidden="true">
+      <div className="inv-prev-paper" style={{ width: w, height: h }}>
+        <span className="inv-prev-title" />
+        {Array.from({ length: lines }).map((_, i) => (
+          <span
+            key={i}
+            className="inv-prev-line"
+            style={{ width: `${[100, 78, 92, 66, 88, 74, 96, 60, 84, 70, 90][i % 11]}%` }}
+          />
+        ))}
+        <span className="inv-prev-total" />
+      </div>
+      <div className="inv-prev-meta">
+        <b>{p.label}</b>
+        <small>{p.isA4 ? 'A4 কাগজ' : `${Math.round(p.mm)}mm রোল`}</small>
+      </div>
+    </div>
+  );
+};
+
+/* ---------- সাইজ পিকার ---------- */
+
+const PaperPicker = ({ paper, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const p = resolvePaper(paper);
+
+  const pick = (id) => {
+    onChange({ ...paper, id });
+    setOpen(false);
+  };
+
+  return (
+    <div className="inv-pick">
+      <button
+        type="button"
+        className="inv-pick-btn"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        title="ইনভয়েস পেপার সাইজ"
+      >
+        <FiPrinter size={14} />
+        <span className="inv-pick-label">
+          ইনভয়েস <b>{p.label}</b>
+        </span>
+        <FiChevronDown size={13} className={open ? 'rot' : ''} />
+      </button>
+
+      {open && (
+        <>
+          <div className="inv-pick-scrim" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div className="inv-pick-pop" role="listbox" aria-label="পেপার সাইজ">
+            <div className="inv-pick-head">
+              <b>পেপার সাইজ</b>
+              <small>আপনার প্রিন্টার অনুযায়ী বেছে নিন</small>
+            </div>
+
+            <div className="inv-pick-list">
+              {PAPER_PRESETS.map((opt) => {
+                const active = opt.id === paper.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    className={`inv-pick-opt${active ? ' on' : ''}`}
+                    onClick={() => pick(opt.id)}
+                  >
+                    <span className="inv-pick-opt-main">
+                      <b>{opt.label}</b>
+                      <small>{opt.hint}</small>
+                    </span>
+                    {active ? <FiCheck size={15} /> : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            {paper.id === 'custom' && (
+              <div className="inv-pick-custom">
+                <label htmlFor="inv-custom-mm">প্রস্থ (mm)</label>
+                <input
+                  id="inv-custom-mm"
+                  type="number"
+                  min={30}
+                  max={300}
+                  step={1}
+                  value={paper.custom}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    onChange({ ...paper, custom: Number.isFinite(v) ? v : paper.custom });
+                  }}
+                />
+                <span>৩০–৩০০</span>
+              </div>
+            )}
+
+            <div className="inv-pick-foot">
+              <PaperPreview paper={paper} />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
 };
 
 const OrderAdmin = () => {
@@ -50,14 +179,17 @@ const OrderAdmin = () => {
     setTimeout(() => setNotice(null), 2400);
   };
 
-  const changePaper = (v) => {
-    setPaper(v);
+  const changePaper = (next) => {
+    setPaper(next);
     try {
-      localStorage.setItem(PAPER_KEY, v);
+      localStorage.setItem(PAPER_KEY, next.id);
+      localStorage.setItem(PAPER_CUSTOM_KEY, String(next.custom));
     } catch {
       /* ignore */
     }
   };
+
+  const paperInfo = useMemo(() => resolvePaper(paper), [paper]);
 
   /* ইনভয়েসের হেডারে দোকানের তথ্য */
   const shop = useMemo(
@@ -148,18 +280,7 @@ const OrderAdmin = () => {
             ]}
           />
           <span className="spacer" />
-          <label className="inv-paper">
-            <span>ইনভয়েস</span>
-            <select
-              value={paper}
-              onChange={(e) => changePaper(e.target.value)}
-              aria-label="ইনভয়েস পেপার সাইজ"
-            >
-              <option value="58">৫৮mm</option>
-              <option value="80">৮০mm</option>
-            </select>
-            <FiChevronDown size={13} />
-          </label>
+          <PaperPicker paper={paper} onChange={changePaper} />
           {orders.length > 0 ? (
             <button type="button" className="btn-ghost" onClick={() => setConfirm({ all: true })}>
               <FiTrash2 size={14} /> সব মুছুন
@@ -229,8 +350,8 @@ const OrderAdmin = () => {
                           className="print"
                           onClick={() => doPrint(o)}
                           disabled={printing === (o.id || o.order_code)}
-                          title="ইনভয়েস প্রিন্ট"
-                          aria-label="ইনভয়েস প্রিন্ট"
+                          title={`ইনভয়েস প্রিন্ট (${paperInfo.label})`}
+                          aria-label={`ইনভয়েস প্রিন্ট (${paperInfo.label})`}
                         >
                           <FiPrinter size={15} />
                         </button>
@@ -285,7 +406,7 @@ const OrderAdmin = () => {
                   onClick={() => doPrint(detail)}
                   disabled={printing === (detail.id || detail.order_code)}
                 >
-                  <FiPrinter size={15} /> ইনভয়েস প্রিন্ট ({paper}mm)
+                  <FiPrinter size={15} /> ইনভয়েস প্রিন্ট ({paperInfo.label})
                 </button>
               </div>
 

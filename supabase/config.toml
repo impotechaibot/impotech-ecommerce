@@ -1,0 +1,9 @@
+[functions.whatsapp-order-notification]
+# Supabase Database Webhook authenticates with x-order-webhook-secret.
+verify_jwt = false
+
+[functions.ai-assistant]
+verify_jwt = true
+
+[functions.ai-seo-draft]
+verify_jwt = true

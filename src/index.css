@@ -21,20 +21,20 @@
   color-scheme: dark;
 
   /* ---- ডার্ক (ডিফল্ট) ---- */
-  --bg: #08080a;
-  --surface: rgba(20, 20, 24, 0.88);
-  --surface-solid: #141418;
-  --surface-2: #1b1b20;
-  --line: rgba(255, 255, 255, 0.09);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --text: #f5f5f7;
-  --muted: #9a9aa4;
-  --muted-2: #6e6e78;
+  --bg: #0B1411;
+  --surface: #14231D;
+  --surface-solid: #14231D;
+  --surface-2: #1C3027;
+  --line: rgba(52, 81, 67, 0.60);
+  --line-strong: #345143;
+  --text: #F4FFF8;
+  --muted: #B5C9BD;
+  --muted-2: #B5C9BD;
 
   /* ---- অ্যাকসেন্ট ---- */
-  --accent: #f0b429;
-  --accent-dark: #c9920f;
-  --accent-soft: rgba(240, 180, 41, 0.14);
+  --accent: #29B878;
+  --accent-dark: #18895A;
+  --accent-soft: rgba(41, 184, 120, 0.14);
 
   /* ---- আকৃতি ---- */
   --radius: 18px;

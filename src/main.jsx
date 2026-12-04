@@ -7,6 +7,7 @@ import { StoreProvider } from './context/StoreContext.jsx';
 import ThemeLayer from './components/ThemeLayer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import './index.css';
+import './styles/CheckoutTheme.css';
 
 /* ==========================================================
    main.jsx — v21

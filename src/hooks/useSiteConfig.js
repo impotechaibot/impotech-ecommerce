@@ -123,11 +123,21 @@ export const DEFAULT_SITE = {
 
   /* ---- theme ---- */
   theme: {
-    accent: '#f0b429',
-    accentDark: '#c9920f',
+    preset: 'emerald',
+    accent: '#29B878',
+    accentDark: '#18895A',
     fontScale: 100,
     radius: 18,
     mode: 'dark',
+    colors: {
+      mainBackground: '#0B1411',
+      sectionBackground: '#14231D',
+      productCard: '#1C3027',
+      mainText: '#F4FFF8',
+      secondaryText: '#B5C9BD',
+      accent: '#29B878',
+      border: '#345143',
+    },
   },
 
   /* ---- product page layout ---- */

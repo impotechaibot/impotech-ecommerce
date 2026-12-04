@@ -1,0 +1,5 @@
+ImpoTech Storefront Theme Update
+- Emerald Night palette is the storefront default and first-paint fallback.
+- ThemeLayer applies admin-saved palette tokens to global CSS variables.
+- Existing background image/overlay, favicon, typography scale and radius handling are retained.
+- Theme data continues to be read from the existing site configuration/Supabase flow.

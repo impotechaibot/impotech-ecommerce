@@ -22,6 +22,7 @@ const num = (v, fallback) => {
 export const deliverySettings = (checkout = {}) => ({
   inside: num(checkout.deliveryCharge, DEFAULT_DELIVERY_CHARGE),
   outside: num(checkout.outsideDeliveryCharge, DEFAULT_OUTSIDE_CHARGE),
+  areas: (Array.isArray(checkout.deliveryAreas) ? checkout.deliveryAreas : []).filter((a) => a && a.enabled !== false && String(a.name || '').trim()).map((a) => ({ id: String(a.id || a.name), name: String(a.name).trim(), charge: num(a.charge, num(checkout.outsideDeliveryCharge, DEFAULT_OUTSIDE_CHARGE)) })),
   freeAbove: num(checkout.freeDeliveryAbove, DEFAULT_FREE_ABOVE),
 });
 
@@ -32,7 +33,7 @@ export const deliverySettings = (checkout = {}) => ({
  * @param {{outside?:boolean, freeDelivery?:boolean}} opts
  */
 export const calcShipping = (subtotal, checkout = {}, opts = {}) => {
-  const { inside, outside, freeAbove } = deliverySettings(checkout);
+  const { inside, outside, freeAbove, areas } = deliverySettings(checkout);
   const amount = Number(subtotal) || 0;
 
   // প্রোডাক্টে ফ্রি ডেলিভারি চালু থাকলে চার্জ নেই
@@ -40,6 +41,10 @@ export const calcShipping = (subtotal, checkout = {}, opts = {}) => {
   // নির্দিষ্ট অঙ্কের বেশি কিনলে ফ্রি (০ দিলে বন্ধ)
   if (freeAbove > 0 && amount >= freeAbove) return 0;
 
+  if (opts.areaId && areas.length) {
+    const selected = areas.find((area) => area.id === String(opts.areaId) || area.name === String(opts.areaId));
+    if (selected) return selected.charge;
+  }
   return opts.outside ? outside : inside;
 };
 

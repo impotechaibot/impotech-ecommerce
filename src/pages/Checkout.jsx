@@ -62,7 +62,7 @@ export default function Checkout() {
     customer_phone: customer?.phone || "",
   }));
 
-  const [deliveryZone, setDeliveryZone] = useState("inside");
+  const [deliveryZone, setDeliveryZone] = useState("dhaka");
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -71,8 +71,10 @@ export default function Checkout() {
   const checkoutSettings = settings?.checkout || {};
 
   // ডিফল্ট মান এক জায়গা থেকেই আসে (lib/delivery.js)
-  const { inside: deliveryInside, outside: deliveryOutside } =
+  const { inside: deliveryInside, outside: deliveryOutside, areas: deliveryAreas } =
     deliverySettings(checkoutSettings);
+  const activeAreas = deliveryAreas.length ? deliveryAreas : [{ id: "dhaka", name: "ঢাকা", charge: deliveryInside }, { id: "outside", name: "ঢাকার বাইরে", charge: deliveryOutside }];
+  const selectedArea = activeAreas.find((area) => area.id === deliveryZone) || activeAreas[0];
 
   const codEnabled = checkoutSettings.codEnabled !== false;
 
@@ -89,7 +91,8 @@ export default function Checkout() {
   // Shipping calculation — এক জায়গার হিসাব (lib/delivery.js)
   const shipping = cart.length
     ? calcShipping(subtotal, checkoutSettings, {
-        outside: deliveryZone === "outside",
+        outside: deliveryZone === "outside" || deliveryZone !== "dhaka",
+        areaId: selectedArea?.id || deliveryZone,
       })
     : 0;
 
@@ -177,10 +180,7 @@ export default function Checkout() {
       const orderCode = createOrderCode();
       const phone = normalizePhone(form.customer_phone);
 
-      const deliveryLabel =
-        deliveryZone === "outside"
-          ? "ঢাকার বাইরে"
-          : "ঢাকার ভিতরে";
+      const deliveryLabel = selectedArea?.name || "নির্বাচিত এলাকা";
 
       const orderNote = [
         `ডেলিভারি এলাকা: ${deliveryLabel}`,
@@ -270,7 +270,7 @@ export default function Checkout() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-gray-300 border-t-black mx-auto mb-4" />
+          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[var(--line-strong)] border-t-black mx-auto mb-4" />
 
           <p className="text-gray-600">
             তথ্য লোড হচ্ছে...
@@ -300,7 +300,7 @@ export default function Checkout() {
         <button
           type="button"
           onClick={() => navigate("/shop")}
-          className="bg-black text-white px-7 py-3 rounded-xl font-semibold hover:bg-gray-800"
+          className="checkout-primary"
         >
           শপিং শুরু করুন
         </button>
@@ -337,7 +337,7 @@ export default function Checkout() {
           <div className="lg:col-span-2 space-y-6">
 
             {/* Customer information */}
-            <section className="bg-white border border-gray-200 rounded-2xl p-5 md:p-7">
+            <section className="checkout-panel rounded-2xl p-5 md:p-7">
 
               <h2 className="text-xl font-bold mb-6">
                 ১. ডেলিভারি তথ্য
@@ -363,7 +363,7 @@ export default function Checkout() {
                     autoComplete="name"
                     required
                     maxLength={100}
-                    className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-black focus:ring-1 focus:ring-black"
+                    className="checkout-input"
                   />
                 </div>
 
@@ -386,7 +386,7 @@ export default function Checkout() {
                     inputMode="numeric"
                     maxLength={14}
                     required
-                    className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-black focus:ring-1 focus:ring-black"
+                    className="checkout-input"
                   />
 
                   <p className="text-xs text-gray-500 mt-2">
@@ -412,7 +412,7 @@ export default function Checkout() {
                     rows={3}
                     required
                     maxLength={300}
-                    className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-black focus:ring-1 focus:ring-black"
+                    className="checkout-input"
                   />
                 </div>
 
@@ -432,7 +432,7 @@ export default function Checkout() {
                     placeholder="ডেলিভারি সংক্রান্ত কোনো বিশেষ নির্দেশনা থাকলে লিখুন"
                     rows={2}
                     maxLength={500}
-                    className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-black focus:ring-1 focus:ring-black"
+                    className="checkout-input"
                   />
                 </div>
 
@@ -440,80 +440,17 @@ export default function Checkout() {
             </section>
 
             {/* Delivery area */}
-            <section className="bg-white border border-gray-200 rounded-2xl p-5 md:p-7">
-
-              <h2 className="text-xl font-bold mb-6">
-                ২. ডেলিভারি এলাকা
-              </h2>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-                <label
-                  className={`flex items-center justify-between gap-3 border rounded-xl px-4 py-4 cursor-pointer ${
-                    deliveryZone === "inside"
-                      ? "border-black bg-gray-50"
-                      : "border-gray-300"
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="deliveryZone"
-                      value="inside"
-                      checked={deliveryZone === "inside"}
-                      onChange={() => setDeliveryZone("inside")}
-                      className="accent-black"
-                    />
-
-                    <span className="font-medium">
-                      ঢাকার ভিতরে
-                    </span>
-                  </span>
-
-                  <span className="text-sm text-gray-600">
-                    {formatMoney(deliveryInside)}
-                  </span>
-                </label>
-
-                <label
-                  className={`flex items-center justify-between gap-3 border rounded-xl px-4 py-4 cursor-pointer ${
-                    deliveryZone === "outside"
-                      ? "border-black bg-gray-50"
-                      : "border-gray-300"
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="deliveryZone"
-                      value="outside"
-                      checked={deliveryZone === "outside"}
-                      onChange={() => setDeliveryZone("outside")}
-                      className="accent-black"
-                    />
-
-                    <span className="font-medium">
-                      ঢাকার বাইরে
-                    </span>
-                  </span>
-
-                  <span className="text-sm text-gray-600">
-                    {formatMoney(deliveryOutside)}
-                  </span>
-                </label>
-
-              </div>
-
-              {isFreeDelivery && (
-                <p className="text-sm text-green-700 mt-4">
-                  অভিনন্দন! এই অর্ডারে ডেলিভারি চার্জ ফ্রি।
-                </p>
-              )}
-
+            <section className="checkout-panel">
+              <h2 className="text-xl font-bold mb-4">২. ডেলিভারি এলাকা</h2>
+              <label htmlFor="delivery-area" className="block font-medium mb-2">আপনার জেলা / শহর নির্বাচন করুন *</label>
+              <select id="delivery-area" className="checkout-input" value={selectedArea?.id || deliveryZone} onChange={(e) => setDeliveryZone(e.target.value)} required>
+                {activeAreas.map((area) => <option key={area.id} value={area.id}>{area.name} — {formatMoney(area.charge)}</option>)}
+              </select>
+              <p className="text-sm mt-2" style={{ color: 'var(--muted)' }}>নির্বাচিত এলাকার ডেলিভারি চার্জ: {formatMoney(shipping)}</p>
             </section>
 
             {/* Payment method */}
-            <section className="bg-white border border-gray-200 rounded-2xl p-5 md:p-7">
+            <section className="checkout-panel rounded-2xl p-5 md:p-7">
 
               <h2 className="text-xl font-bold mb-6">
                 ৩. পেমেন্ট পদ্ধতি
@@ -526,8 +463,8 @@ export default function Checkout() {
                     : "cursor-not-allowed opacity-60"
                 } ${
                   paymentMethod === "cod"
-                    ? "border-black bg-gray-50"
-                    : "border-gray-300"
+                    ? "border-[var(--accent)] bg-[var(--surface-2)]"
+                    : "border-[var(--line-strong)]"
                 }`}
               >
                 <input
@@ -564,7 +501,7 @@ export default function Checkout() {
           {/* RIGHT: Order Summary */}
           <aside className="lg:col-span-1">
 
-            <div className="bg-white border border-gray-200 rounded-2xl p-5 md:p-7 lg:sticky lg:top-6">
+            <div className="checkout-panel rounded-2xl p-5 md:p-7 lg:sticky lg:top-6">
 
               <h2 className="text-xl font-bold mb-6">
                 অর্ডার সারাংশ
@@ -588,10 +525,10 @@ export default function Checkout() {
                           src={image}
                           alt={item.name}
                           loading="lazy"
-                          className="w-16 h-16 rounded-lg object-cover border border-gray-200 shrink-0"
+                          className="w-16 h-16 rounded-lg object-cover border border-[var(--line-strong)] shrink-0"
                         />
                       ) : (
-                        <div className="w-16 h-16 rounded-lg bg-gray-100 border border-gray-200 shrink-0" />
+                        <div className="w-16 h-16 rounded-lg bg-[var(--surface-2)] border border-[var(--line-strong)] shrink-0" />
                       )}
 
                       <div className="flex-1 min-w-0">
@@ -620,7 +557,7 @@ export default function Checkout() {
               </ul>
 
               {/* Totals */}
-              <div className="border-t border-gray-200 pt-4 space-y-3 text-sm">
+              <div className="border-t border-[var(--line-strong)] pt-4 space-y-3 text-sm">
 
                 <div className="flex justify-between">
                   <span className="text-gray-600">
@@ -654,7 +591,7 @@ export default function Checkout() {
                   </div>
                 )}
 
-                <div className="flex justify-between border-t border-gray-200 pt-4 text-lg font-bold">
+                <div className="flex justify-between border-t border-[var(--line-strong)] pt-4 text-lg font-bold">
                   <span>
                     সর্বমোট
                   </span>

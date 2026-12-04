@@ -171,12 +171,25 @@ export default function ProductDetail() {
     setTab('desc');
 
     if (found) {
-      try {
-        setReviews(localdb.listReviews(found.id) || []);
-      } catch {
-        setReviews([]);
-      }
+      let active = true;
+      const loadProductReviews = async () => {
+        try {
+          if (isSupabaseConfigured) {
+            const { data, error } = await supabase.from('reviews').select('*').eq('product_id', found.id).eq('status', 'approved').order('created_at', { ascending: false });
+            if (error) throw error;
+            if (active) setReviews(data || []);
+          } else if (active) {
+            setReviews(localdb.listReviews(found.id) || []);
+          }
+        } catch (error) {
+          console.warn('[product-reviews] remote load failed:', error?.message || error);
+          if (active) setReviews(localdb.listReviews(found.id) || []);
+        }
+      };
+      loadProductReviews();
+      return () => { active = false; };
     }
+    return undefined;
   }, [slug, products, isSupabaseConfigured]);
 
   const images = useMemo(
@@ -450,8 +463,8 @@ export default function ProductDetail() {
     <div className="pd-page">
       <div className={`container-x pd-wrap pd-layout-ratio-${layout.imageRatio} pd-layout-title-${layout.titleStyle} pd-layout-price-${layout.priceStyle} pd-layout-buttons-${layout.buttonStyle} pd-layout-desc-${layout.descStyle} pd-layout-space-${layout.spacing}`}>
         <Seo
-          title={`${product.name_bn || product.name} — ইম্পোটেক`}
-          description={product.description || ''}
+          title={product.meta_title || `${product.name_bn || product.name} — ইম্পোটেক`}
+          description={product.meta_description || product.description || ''}
           image={images[0]}
           url={`${SITE_URL}/product/${product.slug}`}
           type="product"
@@ -1026,7 +1039,7 @@ export default function ProductDetail() {
 
                             <div>
                               <p>{r.customer_name}</p>
-                              <small>{dateBn(r.created_at)}</small>
+                              <small>{dateBn(r.created_at)}{r.source === 'admin_sample' ? ' · নমুনা রিভিউ' : ''}</small>
                             </div>
                           </div>
 

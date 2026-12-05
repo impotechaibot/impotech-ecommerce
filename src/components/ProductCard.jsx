@@ -46,6 +46,9 @@ export default function ProductCard({ product }) {
           {product.badge && (
             <span className="badge bg-accent text-black">{product.badge}</span>
           )}
+          {product.free_delivery && (
+            <span className="badge bg-emerald-600 text-white">FREE HOME DELIVERY</span>
+          )}
         </div>
         <button
           onClick={wish}

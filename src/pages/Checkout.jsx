@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext.jsx";
 import { calcShipping, deliverySettings } from "../lib/delivery.js";
+import { useProducts } from "../hooks/useProducts.js";
 
 const initialForm = {
   customer_name: "",
@@ -62,7 +63,8 @@ export default function Checkout() {
     customer_phone: customer?.phone || "",
   }));
 
-  const [deliveryZone, setDeliveryZone] = useState("dhaka");
+  const [deliveryZone, setDeliveryZone] = useState("gazipur-inside");
+  const { products: liveProducts = [] } = useProducts();
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -73,7 +75,8 @@ export default function Checkout() {
   // ডিফল্ট মান এক জায়গা থেকেই আসে (lib/delivery.js)
   const { inside: deliveryInside, outside: deliveryOutside, areas: deliveryAreas } =
     deliverySettings(checkoutSettings);
-  const activeAreas = deliveryAreas.length ? deliveryAreas : [{ id: "dhaka", name: "ঢাকা", charge: deliveryInside }, { id: "outside", name: "ঢাকার বাইরে", charge: deliveryOutside }];
+  const hasGazipurAreas = deliveryAreas.some((area) => area.id === "gazipur-inside") && deliveryAreas.some((area) => area.id === "gazipur-outside");
+  const activeAreas = hasGazipurAreas ? deliveryAreas : [{ id: "gazipur-inside", name: "গাজীপুরের ভিতরে", charge: deliveryInside }, { id: "gazipur-outside", name: "গাজীপুরের বাইরে", charge: deliveryOutside }];
   const selectedArea = activeAreas.find((area) => area.id === deliveryZone) || activeAreas[0];
 
   const codEnabled = checkoutSettings.codEnabled !== false;
@@ -89,9 +92,14 @@ export default function Checkout() {
   }, [cart]);
 
   // Shipping calculation — এক জায়গার হিসাব (lib/delivery.js)
+  const hasFreeDeliveryProduct = cart.some((item) => {
+    const live = liveProducts.find((product) => String(product.id) === String(item.id));
+    return Boolean(live?.free_delivery ?? item.free_delivery);
+  });
   const shipping = cart.length
     ? calcShipping(subtotal, checkoutSettings, {
-        outside: deliveryZone === "outside" || deliveryZone !== "dhaka",
+        freeDelivery: hasFreeDeliveryProduct,
+        outside: deliveryZone === "gazipur-outside",
         areaId: selectedArea?.id || deliveryZone,
       })
     : 0;
@@ -207,6 +215,7 @@ export default function Checkout() {
           qty: Number(item.qty),
           variant: item.variant || "",
           image: getItemImage(item),
+          free_delivery: Boolean(liveProducts.find((product) => String(product.id) === String(item.id))?.free_delivery ?? item.free_delivery),
         })),
 
         subtotal: Number(subtotal.toFixed(2)),
@@ -442,7 +451,7 @@ export default function Checkout() {
             {/* Delivery area */}
             <section className="checkout-panel">
               <h2 className="text-xl font-bold mb-4">২. ডেলিভারি এলাকা</h2>
-              <label htmlFor="delivery-area" className="block font-medium mb-2">আপনার জেলা / শহর নির্বাচন করুন *</label>
+              <label htmlFor="delivery-area" className="block font-medium mb-2">আপনার ডেলিভারি এলাকা নির্বাচন করুন *</label>
               <select id="delivery-area" className="checkout-input" value={selectedArea?.id || deliveryZone} onChange={(e) => setDeliveryZone(e.target.value)} required>
                 {activeAreas.map((area) => <option key={area.id} value={area.id}>{area.name} — {formatMoney(area.charge)}</option>)}
               </select>

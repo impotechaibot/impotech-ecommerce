@@ -601,6 +601,9 @@ export default function ProductDetail() {
                 {product.badge && (
                   <span className="pd-tag accent">{product.badge}</span>
                 )}
+                {product.free_delivery && (
+                  <span className="pd-tag accent">FREE HOME DELIVERY</span>
+                )}
               </div>
 
               {/* দাম */}

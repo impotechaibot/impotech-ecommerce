@@ -47,6 +47,7 @@ export function addToCart(product, qty = 1, variant = '') {
       slug: product.slug,
       price: Number(product.price || 0),
       image: (product.images && product.images[0]) || '',
+      free_delivery: Boolean(product.free_delivery),
       variant,
       qty,
     });

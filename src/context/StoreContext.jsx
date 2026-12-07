@@ -194,6 +194,29 @@ export function StoreProvider({ children }) {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
+  // Admin project writes to products table in the shared Supabase project;
+  // subscribe so storefront reflects admin changes without a manual reload.
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return undefined;
+    const channel = supabase
+      .channel("impotech-store-products-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "products" }, async () => {
+        try {
+          const { data, error } = await supabase
+            .from("products")
+            .select("*")
+            .order("sort_order", { ascending: true })
+            .order("created_at", { ascending: false });
+          if (error) throw error;
+          setProducts((data || []).map(toProduct).filter((x) => x.id));
+        } catch (err) {
+          console.warn("[store] products live refresh failed:", err?.message || err);
+        }
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
   /* ---------- কার্ট ---------- */
 
   const addToCart = useCallback((product, qty = 1, variant = '') => {

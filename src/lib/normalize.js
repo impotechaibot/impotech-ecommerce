@@ -60,6 +60,15 @@ export const isVideoUrl = (url) => {
 /* ---------------- numbers ---------------- */
 
 const num = (v, fallback = 0) => {
+  if (typeof v === 'string') {
+    const normalized = v
+      .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
+      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/[\s,]/g, '');
+    if (!normalized) return fallback;
+    const n = Number(normalized);
+    return Number.isFinite(n) ? n : fallback;
+  }
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 };

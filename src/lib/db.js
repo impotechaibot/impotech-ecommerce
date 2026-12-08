@@ -136,8 +136,15 @@ export const explainError = (err) => {
     return 'এই আইডি/স্লাগ আগেই আছে — অন্য নাম দিন।';
   if (code === '23502' || /null value in column/i.test(msg))
     return `আবশ্যক ঘর ফাঁকা আছে${err?.column ? ` (${err.column})` : ''} — পূরণ করে আবার চেষ্টা করুন।`;
-  if (code === '22P02' || /invalid input syntax/i.test(msg))
-    return 'কোনো ঘরে ভুল ফরম্যাটের মান আছে (যেমন সংখ্যার জায়গায় লেখা)।';
+  if (code === '22P02' || /invalid input syntax/i.test(msg)) {
+    const detail = String(err?.details || '').trim();
+    const hint = String(err?.hint || '').trim();
+    const diagnostic = [msg, detail, hint].filter(Boolean).join(' — ');
+    return (
+      'ডেটাবেসে ভুল ফরম্যাটের মান পাওয়া গেছে (UUID/সংখ্যা/তারিখের মতো কোনো Field)। ' +
+      (diagnostic ? `বিস্তারিত: ${diagnostic}` : 'Supabase-এর Error Details পরীক্ষা করুন।')
+    );
+  }
   if (/JWT|apikey|Invalid API key/i.test(msg))
     return 'Supabase key ভুল — Vercel-এ VITE_SUPABASE_URL / ANON_KEY ঠিক করুন।';
   if (/Bucket not found/i.test(msg))

@@ -117,6 +117,12 @@ export const useCategories = () => {
     return true;
   }, []);
 
+  // Admin-এ সম্পূর্ণ তালিকা থাকবে; পাবলিক UI শুধু সক্রিয় ক্যাটাগরি দেখাবে।
+  const activeCategories = useMemo(
+    () => categories.filter((category) => category.active !== false),
+    [categories]
+  );
+
   const isCustom = useMemo(() => {
     if (categories.length !== SEED.length) return true;
     return categories.some((c, i) => c.id !== SEED[i]?.id || c.name !== SEED[i]?.name);
@@ -124,6 +130,7 @@ export const useCategories = () => {
 
   return {
     categories,
+    activeCategories,
     loading,
     status,
     isRemote: isRemote(),

@@ -38,6 +38,17 @@ import '../styles/ProductAdmin.css';
      • ডেটা সোর্স ব্যাজ: Supabase (লাইভ) / লোকাল (ডেমো)
    ========================================================== */
 
+const parseAdminNumber = (value) => {
+  const normalized = String(value ?? '')
+    .trim()
+    .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[\s,]/g, '');
+  if (!normalized) return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : NaN;
+};
+
 const ProductAdmin = () => {
   const {
     products,
@@ -123,21 +134,31 @@ const ProductAdmin = () => {
     const priceText = String(draft.price ?? '').trim();
     const oldText = String(draft.old_price ?? '').trim();
     const stockText = String(draft.stock ?? '').trim();
+    const priceValue = parseAdminNumber(priceText);
+    const oldValue = parseAdminNumber(oldText);
+    const stockValue = parseAdminNumber(stockText);
+    const ratingValue = parseAdminNumber(draft.rating);
+    const reviewsValue = parseAdminNumber(draft.reviews_count);
 
     if (!String(draft.name_bn || '').trim() && !String(draft.name || '').trim())
       next.name = 'নাম আবশ্যক (বাংলা বা ইংরেজি যেকোনো একটি)';
 
-    if (!priceText && priceText !== '0') next.price = 'দাম আবশ্যক';
-    else if (!Number.isFinite(Number(priceText)) || Number(priceText) < 0)
-      next.price = 'দাম একটি ধনাত্মক সংখ্যা হতে হবে';
+    if (!priceText) next.price = 'দাম আবশ্যক';
+    else if (!Number.isFinite(priceValue) || priceValue < 0)
+      next.price = 'দাম ০ বা তার বেশি একটি সংখ্যা হতে হবে';
 
-    if (oldText && !Number.isFinite(Number(oldText)))
-      next.old_price = 'আগের দাম সংখ্যা হতে হবে';
-    else if (oldText && Number(oldText) > 0 && Number(oldText) < Number(priceText))
+    if (oldText && (!Number.isFinite(oldValue) || oldValue < 0))
+      next.old_price = 'আগের দাম ০ বা তার বেশি সংখ্যা হতে হবে';
+    else if (oldText && oldValue > 0 && Number.isFinite(priceValue) && oldValue < priceValue)
       next.old_price = 'আগের দাম বর্তমান দামের কম হতে পারে না';
 
-    if (stockText && (!Number.isFinite(Number(stockText)) || Number(stockText) < 0))
-      next.stock = 'স্টক ০ বা তার বেশি হতে হবে';
+    if (stockText && (!Number.isFinite(stockValue) || stockValue < 0 || !Number.isInteger(stockValue)))
+      next.stock = 'স্টক ০ বা তার বেশি পূর্ণসংখ্যা হতে হবে';
+
+    if (!Number.isFinite(ratingValue) || ratingValue < 1 || ratingValue > 5)
+      next.rating = 'রেটিং ১ থেকে ৫-এর মধ্যে হতে হবে';
+    if (!Number.isFinite(reviewsValue) || reviewsValue < 0 || !Number.isInteger(reviewsValue))
+      next.reviews_count = 'রিভিউ সংখ্যা ০ বা তার বেশি পূর্ণসংখ্যা হতে হবে';
 
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -151,11 +172,11 @@ const ProductAdmin = () => {
     const isNew = editing === 'new';
     const payload = {
       ...draft,
-      price: Number(draft.price) || 0,
-      old_price: draft.old_price === '' ? Number(draft.price) || 0 : Number(draft.old_price),
-      stock: Number(draft.stock) || 0,
-      rating: Math.max(1, Math.min(5, Number(draft.rating) || 5)),
-      reviews_count: Number(draft.reviews_count) || 0,
+      price: parseAdminNumber(draft.price) ?? 0,
+      old_price: String(draft.old_price ?? '').trim() === '' ? (parseAdminNumber(draft.price) ?? 0) : parseAdminNumber(draft.old_price),
+      stock: parseAdminNumber(draft.stock) ?? 0,
+      rating: Math.max(1, Math.min(5, parseAdminNumber(draft.rating) ?? 5)),
+      reviews_count: Math.max(0, Math.floor(parseAdminNumber(draft.reviews_count) ?? 0)),
       images: draft.images.length ? draft.images : isNew ? [PLACEHOLDER_IMAGE] : [],
     };
 
@@ -574,6 +595,7 @@ const ProductAdmin = () => {
                       value={draft.rating}
                       onChange={(e) => setDraft({ ...draft, rating: e.target.value })}
                     />
+                    {errors.rating && <em>{errors.rating}</em>}
                   </label>
                   <label className="pa-field">
                     <span>রিভিউ সংখ্যা</span>
@@ -583,6 +605,7 @@ const ProductAdmin = () => {
                       value={draft.reviews_count}
                       onChange={(e) => setDraft({ ...draft, reviews_count: e.target.value })}
                     />
+                    {errors.reviews_count && <em>{errors.reviews_count}</em>}
                   </label>
                 </div>
 

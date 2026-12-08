@@ -24,6 +24,17 @@ import { toProduct, uniqueSlug } from '../lib/normalize.js';
 export const PRODUCTS_KEY = 'impotech_products';
 export const PRODUCTS_EVENT = EVENTS.products;
 
+// PostgreSQL/Supabase projects commonly use UUID primary keys.
+// Never send legacy labels such as `p-<timestamp>` into a UUID column.
+const createProductId = () => {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  // RFC 4122 v4 fallback for browsers without crypto.randomUUID().
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+};
+
 const sortList = (list) =>
   [...list].sort((a, b) => {
     const so = Number(a.sort_order || 0) - Number(b.sort_order || 0);
@@ -41,21 +52,34 @@ export const useProducts = () => {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await fetchProducts();
-    setList(sortList(res.data || []));
-    setStatus({ source: res.source, error: res.error });
-    setLoading(false);
-    return res;
+    try {
+      const res = await fetchProducts();
+      setList(sortList(res.data || []));
+      setStatus({ source: res.source, error: res.error || null });
+      return res;
+    } catch (error) {
+      const message = error?.message || 'প্রোডাক্ট লোড করা যায়নি';
+      setStatus((current) => ({ ...current, error: message }));
+      return { ok: false, data: [], error: message, source: isRemote() ? 'supabase' : 'local' };
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const res = await fetchProducts();
-      if (!alive) return;
-      setList(sortList(res.data || []));
-      setStatus({ source: res.source, error: res.error });
-      setLoading(false);
+      try {
+        const res = await fetchProducts();
+        if (!alive) return;
+        setList(sortList(res.data || []));
+        setStatus({ source: res.source, error: res.error || null });
+      } catch (error) {
+        if (!alive) return;
+        setStatus((current) => ({ ...current, error: error?.message || 'প্রোডাক্ট লোড করা যায়নি' }));
+      } finally {
+        if (alive) setLoading(false);
+      }
     })();
 
     const sync = (e) => {
@@ -80,7 +104,7 @@ export const useProducts = () => {
       const base = draft.slug || draft.name_bn || draft.name;
       const product = toProduct({
         ...draft,
-        id: draft.id || `p-${Date.now().toString(36)}`,
+        id: draft.id || createProductId(),
         slug: uniqueSlug(base, taken),
       });
       const res = await saveProduct(product);

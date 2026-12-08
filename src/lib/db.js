@@ -136,15 +136,8 @@ export const explainError = (err) => {
     return 'এই আইডি/স্লাগ আগেই আছে — অন্য নাম দিন।';
   if (code === '23502' || /null value in column/i.test(msg))
     return `আবশ্যক ঘর ফাঁকা আছে${err?.column ? ` (${err.column})` : ''} — পূরণ করে আবার চেষ্টা করুন।`;
-  if (code === '22P02' || /invalid input syntax/i.test(msg)) {
-    const detail = String(err?.details || '').trim();
-    const hint = String(err?.hint || '').trim();
-    const diagnostic = [msg, detail, hint].filter(Boolean).join(' — ');
-    return (
-      'ডেটাবেসে ভুল ফরম্যাটের মান পাওয়া গেছে (UUID/সংখ্যা/তারিখের মতো কোনো Field)। ' +
-      (diagnostic ? `বিস্তারিত: ${diagnostic}` : 'Supabase-এর Error Details পরীক্ষা করুন।')
-    );
-  }
+  if (code === '22P02' || /invalid input syntax/i.test(msg))
+    return 'কোনো ঘরে ভুল ফরম্যাটের মান আছে (যেমন সংখ্যার জায়গায় লেখা)।';
   if (/JWT|apikey|Invalid API key/i.test(msg))
     return 'Supabase key ভুল — Vercel-এ VITE_SUPABASE_URL / ANON_KEY ঠিক করুন।';
   if (/Bucket not found/i.test(msg))
@@ -307,6 +300,45 @@ export const fetchProducts = () =>
 /** ফ্রেশ (বা ব্যর্থ হলে ক্যাশ করা) তালিকা — emit করার আগে ভিত্তি হিসেবে। */
 const currentProducts = async () => asList((await fetchProducts()).data);
 
+/** ক্যাটাগরির UUID/slug — দুটো ইনপুটকেই ডেটাবেসের আসল UUID-তে রূপান্তর করে। */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const categoryKey = (value) => String(value || '')
+  .toLowerCase()
+  .trim()
+  .replace(/[^a-z0-9\u0980-\u09ff]+/g, '-')
+  .replace(/^-+|-+$/g, '');
+
+const resolveCategoryId = async (value) => {
+  const input = String(value || '').trim();
+  if (!input) return null;
+  if (UUID_RE.test(input)) return input;
+
+  const { data, error } = await supabase.from('categories').select('*');
+  if (error) throw error;
+
+  const wanted = categoryKey(input);
+  const match = (data || []).find((category) => {
+    const candidates = [
+      category.id,
+      category.slug,
+      category.category_slug,
+      category.handle,
+      category.name,
+      category.name_en,
+      category.name_bn,
+    ];
+    return candidates.some((candidate) =>
+      String(candidate || '').trim().toLowerCase() === input.toLowerCase() ||
+      categoryKey(candidate) === wanted
+    );
+  });
+
+  if (!match?.id || !UUID_RE.test(String(match.id))) {
+    throw new Error(`ক্যাটাগরি "${input}"-এর UUID পাওয়া যায়নি। Supabase-এর categories টেবিলে ক্যাটাগরিটি আছে কি না এবং slug কলাম ঠিক আছে কি না যাচাই করুন।`);
+  }
+  return String(match.id);
+};
+
 /** এক প্রোডাক্ট সেভ (নতুন হলে insert, পুরনো হলে update)। */
 export const saveProduct = async (product) => {
   const clean = toProduct(product);
@@ -314,6 +346,7 @@ export const saveProduct = async (product) => {
 
   if (isRemote()) {
     try {
+      clean.category_id = await resolveCategoryId(clean.category_id);
       const row = toRow(clean);
       const { data, dropped } = await upsertRetry('products', row, 'id', {
         returning: true,
@@ -384,6 +417,9 @@ export const replaceProducts = async (list) => {
 
   if (remote) {
     try {
+      for (const product of clean) {
+        product.category_id = await resolveCategoryId(product.category_id);
+      }
       for (const part of chunk(clean.map(toRow), 50)) {
         const res = await upsertRetry('products', part, 'id');
         dropped.push(...res.dropped);

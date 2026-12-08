@@ -11,7 +11,7 @@ import '../styles/ProductGrid.css';
 const ProductGrid = () => {
   const [active, setActive] = useState('all');
   const { products } = useProducts();
-  const { categories } = useCategories();
+  const { activeCategories: categories } = useCategories();
 
   const list =
     active === 'all'

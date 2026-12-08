@@ -6,7 +6,7 @@ import Reveal from './Reveal.jsx';
 import '../styles/CategoryStrip.css';
 
 const CategoryStrip = () => {
-  const { categories } = useCategories();
+  const { activeCategories: categories } = useCategories();
   const scrollRef = useRef(null);
 
   const nudge = (dir) => {

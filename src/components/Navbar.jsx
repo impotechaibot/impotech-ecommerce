@@ -32,7 +32,7 @@ const Navbar = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { config: site } = useSiteConfig();
-  const { categories } = useCategories();
+  const { activeCategories: categories } = useCategories();
   const contact = site.contact;
   const NAV_LINKS = site.nav;
   const { count: cartCount } = useCartWithProducts();

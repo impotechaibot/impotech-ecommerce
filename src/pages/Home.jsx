@@ -42,7 +42,8 @@ function SectionHeading({ title, subtitle, link = '/shop', linkLabel = 'সব �
 
 
 export default function Home() {
-  const { products, categories, services, loading } = useStore();
+  const { products, categories: allCategories, services, loading } = useStore();
+  const categories = allCategories.filter((category) => category.active !== false);
   const { config: siteConfig } = useSiteConfig();
   const home = siteConfig?.home || {};
   const seo = siteConfig?.seo?.home || {};

@@ -17,7 +17,8 @@ const SORTS = [
 const PER_PAGE = 9;
 
 export default function Shop() {
-  const { products, categories, loading } = useStore();
+  const { products, categories: allCategories, loading } = useStore();
+  const categories = allCategories.filter((category) => category.active !== false);
   const [params, setParams] = useSearchParams();
 
   const [q, setQ] = useState(params.get('q') || '');

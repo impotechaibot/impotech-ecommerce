@@ -17,7 +17,7 @@ const SORTS = [
 
 const Products = () => {
   const { products } = useProducts();
-  const { categories } = useCategories();
+  const { activeCategories: categories } = useCategories();
   const [params, setParams] = useSearchParams();
   const category = params.get('category') || 'all';
   const sort = params.get('sort') || 'featured';

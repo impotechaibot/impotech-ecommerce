@@ -216,6 +216,50 @@ const upsertRetry = async (table, payload, onConflict, { returning = false } = {
   throw new Error('অনেকগুলো কলাম ডেটাবেসে নেই — supabase/schema.sql চালান।');
 };
 
+/**
+ * বিদ্যমান প্রোডাক্ট UPDATE করে।
+ * কোনো ঐচ্ছিক কলাম ডেটাবেসে না থাকলে শুধু সেই কলাম বাদ দিয়ে retry করে।
+ * SELECT-এ আপডেট হওয়া row না এলে নীরবে success দেখায় না।
+ */
+const updateProductRetry = async (id, payload) => {
+  const dropped = [];
+  let body = payload;
+
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const { data, error } = await supabase
+      .from('products')
+      .update(body)
+      .eq('id', id)
+      .select('*')
+      .maybeSingle();
+
+    if (!error) {
+      if (!data) {
+        const { data: existing, error: readError } = await supabase
+          .from('products')
+          .select('id, stock')
+          .eq('id', id)
+          .maybeSingle();
+
+        if (readError) throw readError;
+        if (!existing) throw new Error('প্রোডাক্টটি ডেটাবেসে পাওয়া যায়নি।');
+        throw new Error(
+          'প্রোডাক্ট আপডেট হয়নি। Supabase-এর products টেবিলের UPDATE RLS policy যাচাই করুন।'
+        );
+      }
+      return { data, dropped };
+    }
+
+    const col = missingColumnOf(error);
+    if (!col || !(col in body)) throw error;
+
+    dropped.push(col);
+    body = omit(body, col);
+  }
+
+  throw new Error('অনেকগুলো কলাম ডেটাবেসে নেই — supabase/schema.sql যাচাই করুন।');
+};
+
 /** তালিকা-টাইপ টেবিল পড়ার সাধারণ ফাংশন (রিমোট → ক্যাশ, ব্যর্থ হলে লোকাল)। */
 const fetchList = async ({ table, key, map = (x) => x, keep = () => true, orders = [] }) => {
   const shape = (rows) => asList(rows).map((r, i) => map(r, i)).filter(keep);
@@ -348,10 +392,63 @@ export const saveProduct = async (product) => {
     try {
       clean.category_id = await resolveCategoryId(clean.category_id);
       const row = toRow(clean);
-      const { data, dropped } = await upsertRetry('products', row, 'id', {
-        returning: true,
-      });
-      const saved = toProduct(data || row);
+
+      // ID আগে থেকে থাকলে UPDATE, না থাকলে INSERT — existing row-এ
+      // upsert-এর নীরব no-op যেন success হিসেবে গণ্য না হয়।
+      const { data: existing, error: lookupError } = await supabase
+        .from('products')
+        .select('id')
+        .eq('id', clean.id)
+        .maybeSingle();
+
+      if (lookupError) throw lookupError;
+
+      let data;
+      let dropped = [];
+
+      if (existing) {
+        ({ data, dropped } = await updateProductRetry(clean.id, row));
+      } else {
+        ({ data, dropped } = await upsertRetry('products', row, 'id', {
+          returning: true,
+        }));
+
+        if (!data) {
+          const { data: inserted, error: verifyInsertError } = await supabase
+            .from('products')
+            .select('*')
+            .eq('id', clean.id)
+            .maybeSingle();
+
+          if (verifyInsertError) throw verifyInsertError;
+          if (!inserted) {
+            throw new Error(
+              'নতুন প্রোডাক্ট ডেটাবেসে সেভ হয়নি। Supabase-এর INSERT RLS policy যাচাই করুন।'
+            );
+          }
+          data = inserted;
+        }
+      }
+
+      const saved = toProduct(data);
+
+      // স্টকসহ গুরুত্বপূর্ণ মান ডেটাবেস থেকে আবার পড়ে নিশ্চিত করি।
+      const { data: verified, error: verifyError } = await supabase
+        .from('products')
+        .select('id, stock, price, updated_at')
+        .eq('id', clean.id)
+        .maybeSingle();
+
+      if (verifyError) throw verifyError;
+      if (!verified) {
+        throw new Error('সেভের পর প্রোডাক্টটি ডেটাবেসে পাওয়া যায়নি।');
+      }
+      if (Number(verified.stock) !== Number(clean.stock)) {
+        throw new Error(
+          `স্টক আপডেট যাচাই ব্যর্থ: পাঠানো স্টক ${clean.stock}, ডেটাবেসে আছে ${verified.stock}। UPDATE RLS policy যাচাই করুন।`
+        );
+      }
+
       // সদ্য ফ্রেশ তালিকা + এই প্রোডাক্ট → বাসি ক্যাশে UI ভাঙবে না
       const next = upsertById(await currentProducts(), saved);
       writeLocal(KEYS.products, next);
